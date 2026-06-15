@@ -7,7 +7,8 @@ import { getEvidenceUrl } from "@/app/actions/evidence";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { uploadEvidence, deleteEvidence } from "@/app/actions/evidence";
-import { triggerEventExtraction, triggerPlanner, triggerSearch } from "@/app/actions/operations";
+import { triggerEventExtraction, triggerPlanner, triggerSearch, deleteOperation, updateOperation } from "@/app/actions/operations";
+import { getJob, submitReview } from "@/lib/services/events";
 import { cn } from "@/lib/utils";
 
 import { WorkflowStepper, Step } from "@/components/workflow-stepper";
@@ -64,7 +65,54 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
         }
     }, [plannerOp?.result]);
 
+    const [eventJob, setEventJob] = useState<any>(null);
+
+    useEffect(() => {
+        if (!eventsOp || !eventsOp.result) {
+            setEventJob(null);
+            return;
+        }
+        const result = eventsOp.result as any;
+        const jobId = result.job_id;
+        if (!jobId) return;
+
+        let cancelled = false;
+        let interval: NodeJS.Timeout;
+
+        const pollJob = async () => {
+            try {
+                const job = await getJob(jobId);
+                if (cancelled) return;
+                setEventJob(job);
+
+                if (eventsOp.status === "RUNNING") {
+                    if (job.status === "completed" || job.status === "failed") {
+                        await updateOperation(eventsOp.id, job.status === "completed" ? "COMPLETED" : "FAILED", {
+                            ...result,
+                            artifacts: job.artifacts || [],
+                            job_status: job.status,
+                            error: job.error
+                        });
+                    }
+                }
+            } catch (e) {
+                console.error("Polling job failed:", e);
+            }
+        };
+
+        pollJob();
+        if (eventsOp.status === "RUNNING") {
+            interval = setInterval(pollJob, 3000);
+        }
+
+        return () => {
+            cancelled = true;
+            if (interval) clearInterval(interval);
+        };
+    }, [eventsOp?.id, eventsOp?.status, (eventsOp?.result as any)?.job_id]);
+
     const [startingSearch, setStartingSearch] = useState(false);
+    const [submittingReview, setSubmittingReview] = useState(false);
 
     // Extract used sources from RAG results
     const usedSources = new Set<string>();
@@ -123,6 +171,25 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
         } catch (e: any) {
             alert("Extraction failed: " + e.message);
         }
+    };
+
+    const handleRetryPlanner = async () => {
+        if (eventsOp) await deleteOperation(eventsOp.id);
+        if (searchOp) await deleteOperation(searchOp.id);
+        if (plannerOp) await deleteOperation(plannerOp.id);
+        setPlannerTasks([]);
+        setActiveStep(0);
+    };
+
+    const handleRetrySearch = async () => {
+        if (eventsOp) await deleteOperation(eventsOp.id);
+        if (searchOp) await deleteOperation(searchOp.id);
+        setActiveStep(1);
+    };
+
+    const handleRetryEvents = async () => {
+        if (eventsOp) await deleteOperation(eventsOp.id);
+        setActiveStep(2);
     };
 
     const handlePreview = async (id: string, filename: string) => {
@@ -265,11 +332,14 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
                                         progress={null}
                                         readOnly={!!searchOp}
                                     />
-                                    {searchOp && (
-                                        <div className="flex justify-end">
+                                    <div className="flex justify-between items-center mt-4">
+                                        <Button variant="destructive" onClick={handleRetryPlanner}>
+                                            Cancel & Retry Strategy
+                                        </Button>
+                                        {searchOp && (
                                             <Button onClick={() => setActiveStep(1)}>Next Step</Button>
-                                        </div>
-                                    )}
+                                        )}
+                                    </div>
                                 </div>
                             )}
                         </div>
@@ -287,7 +357,14 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
                                     <Button onClick={handleStartSearch} disabled={startingSearch} size="lg">Execute Searches</Button>
                                 </Card>
                             ) : (
-                                <SearchResults results={(searchOp.result as any)?.results || []} onContinue={() => setActiveStep(2)} />
+                                <div className="space-y-4">
+                                    <SearchResults results={(searchOp.result as any)?.results || []} onContinue={() => setActiveStep(2)} />
+                                    <div className="flex justify-start mt-4">
+                                        <Button variant="destructive" onClick={handleRetrySearch}>
+                                            Cancel & Retry Search
+                                        </Button>
+                                    </div>
+                                </div>
                             )}
                         </div>
                     )}
@@ -309,12 +386,33 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
                             ) : (
                                 <div className="space-y-6">
                                     <ExtractionProgress
-                                        job={{ status: eventsOp.status as any, progress_percent: eventsOp.status === 'COMPLETED' ? 100 : 50, steps: [] } as any}
+                                        job={eventJob || { status: eventsOp.status as any, progress_percent: eventsOp.status === 'COMPLETED' ? 100 : 0, steps: [] } as any}
                                         onCancel={() => { }}
                                     />
-                                    {eventsOp.status === "COMPLETED" && (
-                                        <AnalysisResults job={{ artifacts: (eventsOp.result as any)?.artifacts || [] } as any} />
+                                    {eventJob?.status === "awaiting_review" && eventJob?.review_events && (
+                                        <EventReview
+                                            events={eventJob.review_events}
+                                            onSubmit={async (selectedIds) => {
+                                                try {
+                                                    setSubmittingReview(true);
+                                                    await submitReview(eventJob.job_id, selectedIds);
+                                                } catch (e) {
+                                                    alert("Failed to submit review");
+                                                } finally {
+                                                    setSubmittingReview(false);
+                                                }
+                                            }}
+                                            submitting={submittingReview}
+                                        />
                                     )}
+                                    {eventsOp.status === "COMPLETED" && (
+                                        <AnalysisResults job={eventJob || { artifacts: (eventsOp.result as any)?.artifacts || [] } as any} />
+                                    )}
+                                    <div className="flex justify-start mt-4">
+                                        <Button variant="destructive" onClick={handleRetryEvents}>
+                                            Cancel & Retry Extraction
+                                        </Button>
+                                    </div>
                                 </div>
                             )}
                         </div>

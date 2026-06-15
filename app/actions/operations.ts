@@ -31,6 +31,14 @@ export async function updateOperation(id: string, status: string, result?: any) 
     return op;
 }
 
+export async function deleteOperation(id: string) {
+    const op = await db.operation.delete({
+        where: { id },
+    });
+    revalidatePath(`/case/${op.workspaceId}`);
+    return op;
+}
+
 export async function triggerEventExtraction(workspaceId: string) {
     const op = await createOperation(workspaceId, "EVENTS");
 
@@ -44,8 +52,26 @@ export async function triggerEventExtraction(workspaceId: string) {
             return op.id;
         }
 
-        const evidences = await db.evidence.findMany({ where: { workspaceId } });
-        if (evidences.length === 0) throw new Error("No evidence found to extract");
+        const searchOp = await db.operation.findFirst({
+            where: { workspaceId, type: "SEARCH", status: "COMPLETED" },
+            orderBy: { createdAt: "desc" }
+        });
+
+        let validSources = new Set<string>();
+        if (searchOp && searchOp.result) {
+            const results = (searchOp.result as any).results || [];
+            for (const r of results) {
+                if (r.type === "knowledge-base" && r.sources) {
+                    r.sources.forEach((s: string) => validSources.add(s));
+                }
+            }
+        }
+
+        let evidences = await db.evidence.findMany({ where: { workspaceId } });
+        // Only use evidences that were identified as relevant by the RAG search
+        evidences = evidences.filter(ev => validSources.has(ev.originalName) || validSources.has(ev.filename));
+
+        if (evidences.length === 0) throw new Error("No relevant evidence found from search to extract");
 
         const formData = new FormData();
         for (const ev of evidences) {

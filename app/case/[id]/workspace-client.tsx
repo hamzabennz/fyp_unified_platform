@@ -30,9 +30,9 @@ type WorkspaceProps = {
 };
 
 const WORKFLOW_STEPS: Step[] = [
-    { key: "planner", label: "Strategy Planning" },
-    { key: "search", label: "Search Execution" },
-    { key: "extract", label: "Event Extraction" },
+    { key: "planner", label: "Planning" },
+    { key: "search", label: "Search" },
+    { key: "extract", label: "Evidence Analysis" },
 ];
 
 export default function WorkspaceClient({ workspace }: { workspace: WorkspaceProps }) {

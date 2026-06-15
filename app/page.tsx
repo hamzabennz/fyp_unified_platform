@@ -97,7 +97,7 @@ export default function DashboardPage() {
           <FeatureCard
             icon={<ArrowRight className="h-5 w-5" />}
             title="3 · Visualize"
-            desc="Build a Neo4j knowledge graph, run LLooM scoring, detect contradictions, and generate an interactive mindmap."
+            desc="Induce concepts, synthesize findings, and generate an interactive mindmap."
           />
         </div>
 

@@ -72,58 +72,58 @@ export function EventReview({
                   : "border-border bg-muted/20 opacity-70"
               )}
             >
-              <div className="flex items-start gap-3">
+              <div className="flex items-start gap-3 w-full max-w-full overflow-hidden">
                 <input
                   type="checkbox"
                   checked={isSelected}
                   onChange={() => toggle(event.id)}
-                  className="mt-1 h-4 w-4 accent-[hsl(var(--primary))]"
+                  className="mt-1 h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
                 />
-                <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex-1 min-w-0 space-y-2 max-w-full overflow-hidden">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="default">{event.type}</Badge>
+                    <Badge variant="default" className="shrink-0">{event.type}</Badge>
                     {event.confidence_score && (
-                      <Badge variant="outline">
+                      <Badge variant="outline" className="shrink-0">
                         confidence: {event.confidence_score}
                       </Badge>
                     )}
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground break-words max-w-full">
                       {event.source_file}
                     </span>
                   </div>
 
                   {event.narrative && (
-                    <p className="text-sm leading-relaxed">{event.narrative}</p>
+                    <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{event.narrative}</p>
                   )}
 
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     {event.date_time && (
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3 w-3" /> {event.date_time}
+                      <span className="flex items-center gap-1 break-words">
+                        <Calendar className="h-3 w-3 shrink-0" /> {event.date_time}
                       </span>
                     )}
                     {event.location && (
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-3 w-3" /> {event.location}
+                      <span className="flex items-center gap-1 break-words">
+                        <MapPin className="h-3 w-3 shrink-0" /> {event.location}
                       </span>
                     )}
                     {event.parties?.length > 0 && (
-                      <span className="flex items-center gap-1">
-                        <Users className="h-3 w-3" />{" "}
+                      <span className="flex items-center gap-1 break-words">
+                        <Users className="h-3 w-3 shrink-0" />{" "}
                         {event.parties.join(", ")}
                       </span>
                     )}
                   </div>
 
                   {event.snippet && (
-                    <div className="flex items-start gap-2 rounded-md bg-muted/50 p-2 text-xs italic text-muted-foreground">
+                    <div className="flex items-start gap-2 rounded-md bg-muted/50 p-2 text-xs italic text-muted-foreground break-words whitespace-pre-wrap overflow-hidden">
                       <Quote className="mt-0.5 h-3 w-3 shrink-0" />
                       <span>{event.snippet}</span>
                     </div>
                   )}
 
                   {event.justification && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-muted-foreground break-words whitespace-pre-wrap">
                       <span className="font-medium">Justification:</span>{" "}
                       {event.justification}
                     </p>

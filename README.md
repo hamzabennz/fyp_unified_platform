@@ -117,8 +117,7 @@ confirm everything is up before the demo.
 6. **Proceed to Phase 2**: unlock evidence analysis.
 7. **Upload `.txt` evidence** → start extraction. Progress polls live.
 8. **Human Review Gate**: approve which extracted events continue.
-9. **Analysis completes**: knowledge graph, LLooM scoring, contradiction
-   detection, findings synthesis, and an **interactive mindmap** to open/download.
+9. **Analysis completes**: concepts induction, findings synthesis, and an **interactive mindmap** to open/download.
 
 State for every case is persisted in `localStorage` (key `fyp_case_dossiers`),
 so you can close the tab and resume later — including reconnecting to an

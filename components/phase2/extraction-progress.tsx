@@ -12,9 +12,7 @@ const PIPELINE_STEPS = [
   "validate_input",
   "extract_events",
   "review_events",
-  "build_csv",
-  "build_knowledge_graph",
-  "lloom_scoring",
+  "concepts_induction",
   "synthesize_findings",
   "build_mindmap",
 ];
@@ -27,6 +25,21 @@ export function ExtractionProgress({
   onCancel?: () => void;
 }) {
   const stepStatus = (key: string) => {
+    if (key === "concepts_induction") {
+      const hasConcepts = job.steps.some((st) => st.key === "concepts_induction");
+      if (hasConcepts) return job.steps.find((st) => st.key === "concepts_induction")?.status ?? "pending";
+
+      const csv = job.steps.find((st) => st.key === "build_csv")?.status;
+      const kg = job.steps.find((st) => st.key === "build_knowledge_graph")?.status;
+      const lloom = job.steps.find((st) => st.key === "lloom_scoring")?.status;
+
+      if (csv === "running" || kg === "running" || lloom === "running") return "running";
+      if (csv === "failed" || kg === "failed" || lloom === "failed") return "failed";
+      if (lloom === "completed") return "completed";
+      if (kg === "completed" || csv === "completed") return "running";
+
+      return "pending";
+    }
     const s = job.steps.find((st) => st.key === key);
     return s?.status ?? "pending";
   };

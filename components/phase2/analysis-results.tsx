@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Download,
   ExternalLink,
@@ -8,6 +9,8 @@ import {
   FileSpreadsheet,
   Map,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -57,6 +60,7 @@ function classify(name: string): ArtifactMeta {
 }
 
 export function AnalysisResults({ job }: { job: JobRecord }) {
+  const [artifactsOpen, setArtifactsOpen] = useState(false);
   const available = job.artifacts.filter((a) => a.exists);
   const mindmap = available.find((a) =>
     a.name.toLowerCase().includes("mindmap")
@@ -72,8 +76,7 @@ export function AnalysisResults({ job }: { job: JobRecord }) {
           <div>
             <p className="font-medium">Analysis Complete</p>
             <p className="text-sm text-muted-foreground">
-              Knowledge graph, LLooM concept scoring, contradiction detection,
-              and findings synthesis finished.
+              Concepts induction and findings synthesis finished.
             </p>
           </div>
         </CardContent>
@@ -89,8 +92,7 @@ export function AnalysisResults({ job }: { job: JobRecord }) {
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              An interactive, offline-shareable visualization of events,
-              concepts, and contradictions.
+              An interactive, offline-shareable visualization of events and concepts.
             </p>
             <div className="flex gap-2">
               <a
@@ -113,40 +115,46 @@ export function AnalysisResults({ job }: { job: JobRecord }) {
       )}
 
       <Card>
-        <CardHeader>
+        <CardHeader
+          className="cursor-pointer select-none flex flex-row items-center justify-between"
+          onClick={() => setArtifactsOpen(!artifactsOpen)}
+        >
           <CardTitle>Artifacts</CardTitle>
+          {artifactsOpen ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
         </CardHeader>
-        <CardContent className="space-y-2">
-          {available.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No artifacts available yet.
-            </p>
-          )}
-          {available.map((artifact) => {
-            const meta = classify(artifact.name);
-            return (
-              <div
-                key={artifact.name}
-                className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-muted-foreground">{meta.icon}</span>
-                  <span className="truncate text-sm">{artifact.name}</span>
-                  {meta.primary && <Badge variant="success">primary</Badge>}
-                </div>
-                <a
-                  href={artifactUrl(job.job_id, artifact.path)}
-                  download
-                  className="shrink-0"
+        {artifactsOpen && (
+          <CardContent className="space-y-2">
+            {available.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No artifacts available yet.
+              </p>
+            )}
+            {available.map((artifact) => {
+              const meta = classify(artifact.name);
+              return (
+                <div
+                  key={artifact.name}
+                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
                 >
-                  <Button variant="ghost" size="sm">
-                    <Download className="h-4 w-4" />
-                  </Button>
-                </a>
-              </div>
-            );
-          })}
-        </CardContent>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-muted-foreground">{meta.icon}</span>
+                    <span className="truncate text-sm">{artifact.name}</span>
+                    {meta.primary && <Badge variant="success">primary</Badge>}
+                  </div>
+                  <a
+                    href={artifactUrl(job.job_id, artifact.path)}
+                    download
+                    className="shrink-0"
+                  >
+                    <Button variant="ghost" size="sm">
+                      <Download className="h-4 w-4" />
+                    </Button>
+                  </a>
+                </div>
+              );
+            })}
+          </CardContent>
+        )}
       </Card>
     </div>
   );

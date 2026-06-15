@@ -146,9 +146,7 @@ export const STEP_LABELS: Record<string, string> = {
   validate_input: "Validate Input",
   extract_events: "Extract Events",
   review_events: "Human Review",
-  build_csv: "Build CSV",
-  build_knowledge_graph: "Knowledge Graph",
-  lloom_scoring: "LLooM Scoring",
+  concepts_induction: "Concepts Induction (Clustering Events)",
   synthesize_findings: "Synthesize Findings",
   build_mindmap: "Build Mindmap",
 };

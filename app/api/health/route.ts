@@ -14,6 +14,10 @@ interface ServiceProbe {
 }
 
 async function probe(p: ServiceProbe) {
+  if (apiConfig.useMocks) {
+    return { ...p, online: true, status: 200, mock: true };
+  }
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2500);
   try {

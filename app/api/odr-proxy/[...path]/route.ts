@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiConfig } from "@/lib/config";
+import { mocks } from "@/lib/mocks";
 
 /**
  * Server-side proxy for the Open Deep Research LangGraph server.
@@ -16,6 +17,22 @@ export const maxDuration = 600;
 
 async function forward(req: NextRequest, segments: string[]) {
   const path = segments.join("/");
+
+  if (apiConfig.useMocks) {
+    if (path.includes("runs") && !path.includes("stream") && !path.includes("status") && req.method === "POST") {
+      return NextResponse.json(mocks.odr.runStart);
+    }
+    if (path.includes("status")) {
+      return NextResponse.json(mocks.odr.runStatus);
+    }
+    if (path.includes("stream")) {
+      return new NextResponse(mocks.odr.runStream, {
+        headers: { "Content-Type": "text/event-stream" }
+      });
+    }
+    return NextResponse.json({ message: "Mock response from ODR proxy" });
+  }
+
   const search = req.nextUrl.search || "";
   const target = `${TARGET}/${path}${search}`;
 

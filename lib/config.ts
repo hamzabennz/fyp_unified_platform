@@ -25,6 +25,9 @@ export const apiConfig = {
   odrTargetUrl: process.env.ODR_TARGET_URL || "http://127.0.0.1:2024",
   eventsTargetUrl: process.env.EVENTS_TARGET_URL || "http://localhost:8001",
 
+  // Enable mock responses for offline UI development
+  useMocks: process.env.NEXT_PUBLIC_USE_MOCKS === "true" || process.env.USE_MOCKS === "true",
+
   searchAssistantId: "Deep Researcher",
 };
 

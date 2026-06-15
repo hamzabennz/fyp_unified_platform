@@ -25,12 +25,14 @@ export function TaskApproval({
   onExecute,
   executing,
   progress,
+  readOnly,
 }: {
   tasks: PlannerTask[];
   onChange: (tasks: PlannerTask[]) => void;
   onExecute: () => void;
   executing: boolean;
   progress: { done: number; total: number } | null;
+  readOnly?: boolean;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -103,6 +105,7 @@ export function TaskApproval({
                   <input
                     type="checkbox"
                     checked={task.approved}
+                    disabled={readOnly}
                     onChange={(e) =>
                       update(task.id, { approved: e.target.checked })
                     }
@@ -135,37 +138,60 @@ export function TaskApproval({
                         </div>
                       </div>
                     ) : (
-                      <p className="text-sm leading-relaxed">
-                        {task.text || (
+                      <div className="text-sm leading-relaxed">
+                        {task.text ? (
+                          (() => {
+                            const match = task.text.match(/^(.*?)\s*\(Reason:\s*(.*?)\)$/i);
+                            if (match) {
+                              return (
+                                <>
+                                  <p className="font-medium">{match[1]}</p>
+                                  <div className="mt-1.5 inline-block rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+                                    <span className="font-semibold text-foreground/70">Reason:</span> {match[2]}
+                                  </div>
+                                </>
+                              );
+                            }
+                            return <p>{task.text}</p>;
+                          })()
+                        ) : (
                           <span className="italic text-muted-foreground">
                             Empty task — click edit to add a query
                           </span>
                         )}
-                      </p>
+                      </div>
                     )}
 
-                    <div className="mt-2 flex items-center gap-2">
-                      <TypeToggle
-                        value={task.type}
-                        onChange={(type) => update(task.id, { type })}
-                      />
-                      {editingId !== task.id && (
+                    {!readOnly ? (
+                      <div className="mt-2 flex items-center gap-2">
+                        <TypeToggle
+                          value={task.type}
+                          onChange={(type) => update(task.id, { type })}
+                        />
+                        {editingId !== task.id && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => startEdit(task)}
+                          >
+                            <Pencil className="h-3 w-3" /> Edit
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => startEdit(task)}
+                          onClick={() => remove(task.id)}
                         >
-                          <Pencil className="h-3 w-3" /> Edit
+                          <Trash2 className="h-3 w-3 text-muted-foreground" />
                         </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => remove(task.id)}
-                      >
-                        <Trash2 className="h-3 w-3 text-muted-foreground" />
-                      </Button>
-                    </div>
+                      </div>
+                    ) : (
+                      <div className="mt-2">
+                        <Badge variant="outline" className="text-[10px] uppercase">
+                          {task.type === "open-web" ? "Open Web Search" : "Knowledge Base (RAG)"}
+                        </Badge>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -173,33 +199,37 @@ export function TaskApproval({
           </div>
         ))}
 
-        <Button variant="outline" className="w-full" onClick={addTask}>
-          <Plus className="h-4 w-4" /> Add Custom Task
-        </Button>
-
-        <div className="border-t border-border pt-4">
-          {executing && progress && (
-            <p className="mb-2 text-center text-sm text-muted-foreground">
-              Executing {progress.done} / {progress.total} tasks...
-            </p>
-          )}
-          <Button
-            className="w-full"
-            disabled={approvedCount === 0 || executing}
-            onClick={onExecute}
-          >
-            {executing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Running searches...
-              </>
-            ) : (
-              <>
-                <Play className="h-4 w-4" /> Execute {approvedCount} Search
-                {approvedCount !== 1 ? "es" : ""}
-              </>
-            )}
+        {!readOnly && (
+          <Button variant="outline" className="w-full" onClick={addTask}>
+            <Plus className="h-4 w-4" /> Add Custom Task
           </Button>
-        </div>
+        )}
+
+        {!readOnly && (
+          <div className="border-t border-border pt-4">
+            {executing && progress && (
+              <p className="mb-2 text-center text-sm text-muted-foreground">
+                Executing {progress.done} / {progress.total} tasks...
+              </p>
+            )}
+            <Button
+              className="w-full"
+              disabled={approvedCount === 0 || executing}
+              onClick={onExecute}
+            >
+              {executing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" /> Running searches...
+                </>
+              ) : (
+                <>
+                  <Play className="h-4 w-4" /> Execute {approvedCount} Search
+                  {approvedCount !== 1 ? "es" : ""}
+                </>
+              )}
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

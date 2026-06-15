@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiConfig } from "@/lib/config";
+import { mocks } from "@/lib/mocks";
 
 /**
  * Server-side proxy for the RAG Flask service to bypass browser CORS.
@@ -7,6 +8,13 @@ import { apiConfig } from "@/lib/config";
  */
 
 async function forward(req: NextRequest, path: string) {
+  if (apiConfig.useMocks) {
+    if (path.includes("query")) {
+      return NextResponse.json(mocks.rag.query);
+    }
+    return NextResponse.json({ message: "Mock response from RAG proxy" });
+  }
+
   const target = `${apiConfig.ragTargetUrl}/${path}`;
   const init: RequestInit = {
     method: req.method,

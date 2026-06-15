@@ -1,0 +1,52 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Workspace {
+  id                String      @id @default(uuid())
+  name              String
+  description       String?
+  caseSummary       String?     // Added for Planner
+  investigationGoal String?     // Added for Planner
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  evidences         Evidence[]
+  operations        Operation[]
+}
+
+model Evidence {
+  id          String    @id @default(uuid())
+  filename    String
+  originalName String
+  mimeType    String
+  size        Int
+  storagePath String    // The path in MinIO
+  
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Operation {
+  id          String    @id @default(uuid())
+  type        String    // e.g., "PLANNER", "SEARCH", "EVENT_EXTRACTION"
+  status      String    // e.g., "PENDING", "RUNNING", "COMPLETED", "FAILED"
+  result      Json?     // Stores the results (planner tasks, search findings, event job_id)
+  
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}

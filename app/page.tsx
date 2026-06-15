@@ -14,50 +14,44 @@ import {
 import { TopNav } from "@/components/top-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import {
-  listDossiers,
-  createDossier,
-  deleteDossier,
-} from "@/lib/case-store";
-import { CaseDossier } from "@/lib/types";
 import { cn, timeAgo } from "@/lib/utils";
 import { ServiceStatusBar } from "@/components/service-status-bar";
+import { getWorkspaces, createWorkspace, deleteWorkspace } from "./actions/workspace";
 
-const PHASE_META: Record<
-  string,
-  { label: string; variant: "default" | "info" | "warning" | "success" }
-> = {
-  planning: { label: "Planning", variant: "default" },
-  search: { label: "Searching", variant: "info" },
-  evidence: { label: "Evidence Analysis", variant: "warning" },
-  complete: { label: "Complete", variant: "success" },
-};
+type WorkspaceType = Awaited<ReturnType<typeof getWorkspaces>>[0];
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [dossiers, setDossiers] = useState<CaseDossier[]>([]);
+  const [workspaces, setWorkspaces] = useState<WorkspaceType[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState("");
+  const [newSummary, setNewSummary] = useState("");
+  const [newGoal, setNewGoal] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    setDossiers(listDossiers());
-  }, []);
-
-  const refresh = () => setDossiers(listDossiers());
-
-  const handleCreate = () => {
-    const name = newName.trim() || `Case ${dossiers.length + 1}`;
-    const dossier = createDossier(name);
-    router.push(`/case/${dossier.id}`);
+  const fetchWorkspaces = async () => {
+    setLoading(true);
+    const data = await getWorkspaces();
+    setWorkspaces(data);
+    setLoading(false);
   };
 
-  const handleDelete = (e: React.MouseEvent, id: string) => {
+  useEffect(() => {
+    fetchWorkspaces();
+  }, []);
+
+  const handleCreate = async () => {
+    const name = newName.trim() || `Case Workspace ${workspaces.length + 1}`;
+    const workspace = await createWorkspace(name, newSummary.trim(), newGoal.trim());
+    router.push(`/case/${workspace.id}`);
+  };
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (confirm("Delete this case dossier permanently?")) {
-      deleteDossier(id);
-      refresh();
+    if (confirm("Delete this workspace permanently?")) {
+      await deleteWorkspace(id);
+      fetchWorkspaces();
     }
   };
 
@@ -66,7 +60,7 @@ export default function DashboardPage() {
       <TopNav
         right={
           <Button size="sm" onClick={() => setShowNew(true)}>
-            <Plus className="h-4 w-4" /> New Case
+            <Plus className="h-4 w-4" /> New Workspace
           </Button>
         }
       />
@@ -75,12 +69,11 @@ export default function DashboardPage() {
         {/* Hero */}
         <div className="mb-10 animate-slide-up">
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-            Case Dossiers
+            Investigation Workspaces
           </h1>
           <p className="mt-2 max-w-2xl text-muted-foreground">
-            Each dossier is a self-contained investigation workspace. Run the
-            full pipeline in order: plan OSINT tasks, search internal &amp; open
-            sources, then extract and visualize forensic events from evidence.
+            Each workspace is a secure, isolated environment for your case. Upload evidence,
+            run AI-powered OSINT search tasks, and extract forensic timelines.
           </p>
         </div>
 
@@ -98,8 +91,8 @@ export default function DashboardPage() {
           />
           <FeatureCard
             icon={<FileSearch className="h-5 w-5" />}
-            title="2 · Extract Events"
-            desc="Upload evidence files, extract forensic events with LLMs, and review them in a human-in-the-loop gate."
+            title="2 · Evidence Analysis"
+            desc="Upload evidence files securely to S3, extract forensic events with LLMs, and review them."
           />
           <FeatureCard
             icon={<ArrowRight className="h-5 w-5" />}
@@ -111,21 +104,33 @@ export default function DashboardPage() {
         {/* New case inline form */}
         {showNew && (
           <Card className="mb-6 animate-slide-up">
-            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+            <CardContent className="flex flex-col gap-4 p-4">
               <Input
                 autoFocus
-                placeholder="Case name (e.g., Operation Nightfall)"
+                placeholder="Workspace name (e.g., Operation Nightfall)"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleCreate()}
               />
-              <div className="flex gap-2">
-                <Button onClick={handleCreate}>Create</Button>
+              <Input
+                placeholder="Investigation Goal"
+                value={newGoal}
+                onChange={(e) => setNewGoal(e.target.value)}
+              />
+              <textarea
+                className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                placeholder="Case Summary..."
+                value={newSummary}
+                onChange={(e) => setNewSummary(e.target.value)}
+              />
+              <div className="flex gap-2 justify-end">
+                <Button onClick={handleCreate}>Create Workspace</Button>
                 <Button
                   variant="ghost"
                   onClick={() => {
                     setShowNew(false);
                     setNewName("");
+                    setNewGoal("");
+                    setNewSummary("");
                   }}
                 >
                   Cancel
@@ -135,66 +140,62 @@ export default function DashboardPage() {
           </Card>
         )}
 
-        {/* Dossier list */}
-        {dossiers.length === 0 ? (
+        {/* Workspace list */}
+        {loading ? (
+          <div className="py-16 text-center text-muted-foreground">Loading workspaces...</div>
+        ) : workspaces.length === 0 ? (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center gap-4 py-16 text-center">
               <FolderOpen className="h-12 w-12 text-muted-foreground" />
               <div>
-                <p className="font-medium">No case dossiers yet</p>
+                <p className="font-medium">No workspaces yet</p>
                 <p className="text-sm text-muted-foreground">
-                  Create your first case to begin an investigation.
+                  Create your first workspace to begin an investigation.
                 </p>
               </div>
               <Button onClick={() => setShowNew(true)}>
-                <Plus className="h-4 w-4" /> New Case
+                <Plus className="h-4 w-4" /> New Workspace
               </Button>
             </CardContent>
           </Card>
         ) : (
           <div className="grid gap-3">
-            {dossiers.map((d) => {
-              const meta = PHASE_META[d.phase] ?? PHASE_META.planning;
-              return (
-                <Card
-                  key={d.id}
-                  onClick={() => router.push(`/case/${d.id}`)}
-                  className="cursor-pointer transition-all hover:border-primary/40 hover:shadow-md"
-                >
-                  <CardContent className="flex items-center justify-between p-4">
-                    <div className="flex items-center gap-4">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                        <FolderOpen className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <p className="font-medium">{d.name}</p>
-                        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          <Clock className="h-3 w-3" />
-                          {timeAgo(d.updatedAt)}
-                          <span>·</span>
-                          <span>
-                            {d.phase1.tasks.length} tasks
-                          </span>
-                          <span>·</span>
-                          <span>{d.phase2.events.length} events</span>
-                        </div>
+            {workspaces.map((w) => (
+              <Card
+                key={w.id}
+                onClick={() => router.push(`/case/${w.id}`)}
+                className="cursor-pointer transition-all hover:border-primary/40 hover:shadow-md"
+              >
+                <CardContent className="flex items-center justify-between p-4">
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <FolderOpen className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <p className="font-medium">{w.name}</p>
+                      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        {timeAgo(w.updatedAt.toString())}
+                        <span>·</span>
+                        <span>{w._count.evidences} files</span>
+                        <span>·</span>
+                        <span>{w._count.operations} operations</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <Badge variant={meta.variant}>{meta.label}</Badge>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => handleDelete(e, d.id)}
-                        aria-label="Delete case"
-                      >
-                        <Trash2 className="h-4 w-4 text-muted-foreground" />
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={(e) => handleDelete(e, w.id)}
+                      aria-label="Delete workspace"
+                    >
+                      <Trash2 className="h-4 w-4 text-muted-foreground" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         )}
       </main>

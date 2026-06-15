@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiConfig } from "@/lib/config";
+import { mocks } from "@/lib/mocks";
 
 /**
  * Server-side proxy for the Planner Component FastAPI backend.
@@ -9,6 +10,18 @@ import { apiConfig } from "@/lib/config";
 
 async function forward(req: NextRequest, segments: string[]) {
   const path = segments.join("/");
+
+  if (apiConfig.useMocks) {
+    if (path.includes("generate-questions") || path.includes("generate_questions")) {
+      return NextResponse.json(mocks.planner.generateQuestions);
+    }
+    if (path.includes("session/save")) {
+      return NextResponse.json(mocks.planner.sessionSave);
+    }
+    // Default mock response
+    return NextResponse.json({ message: "Mock response from planner proxy" });
+  }
+
   const search = req.nextUrl.search || "";
   const target = `${apiConfig.plannerTargetUrl}/${path}${search}`;
 

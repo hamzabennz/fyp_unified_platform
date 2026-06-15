@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: fyp-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: fyp_platform
+    ports:
+      - "5432:5432"
+    volumes:
+      - fyp_postgres_data:/var/lib/postgresql/data
+
+  minio:
+    image: minio/minio:latest
+    container_name: fyp-minio
+    restart: always
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - fyp_minio_data:/data
+    command: server /data --console-address ":9001"
+
+  # MinIO client to automatically create the bucket on startup
+  createbuckets:
+    image: minio/mc
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c " /usr/bin/mc alias set myminio http://minio:9000 admin password123; /usr/bin/mc mb myminio/workspaces || true; /usr/bin/mc policy set public myminio/workspaces; exit 0; "
+
+volumes:
+  fyp_postgres_data:
+  fyp_minio_data:

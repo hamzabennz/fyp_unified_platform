@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { apiConfig } from "@/lib/config";
+import { mocks } from "@/lib/mocks";
 
 /**
  * Server-side proxy for the Forensic Event Extraction FastAPI backend.
@@ -14,6 +15,17 @@ const TARGET = apiConfig.eventsTargetUrl;
 
 async function forward(req: NextRequest, segments: string[]) {
   const path = segments.join("/");
+
+  if (apiConfig.useMocks) {
+    if (path === "jobs" && req.method === "POST") {
+      return NextResponse.json(mocks.events.createJob);
+    }
+    if (path.startsWith("jobs/") && req.method === "GET") {
+      return NextResponse.json(mocks.events.getJob);
+    }
+    return NextResponse.json({ message: "Mock response from events proxy" });
+  }
+
   const search = req.nextUrl.search || "";
   const target = `${TARGET}/${path}${search}`;
 

@@ -104,7 +104,9 @@ function ResultCard({ result }: { result: TaskResult }) {
       {open && (
         <CardContent className="border-t border-border pt-4">
           {result.success ? (
-            <Markdown content={result.content} />
+            <div className="prose prose-sm dark:prose-invert max-w-none break-words">
+              <Markdown content={result.content} />
+            </div>
           ) : (
             <p className="text-sm text-red-500">
               {result.error || "An error occurred while executing this task."}

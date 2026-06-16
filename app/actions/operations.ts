@@ -57,10 +57,22 @@ export async function triggerEventExtraction(workspaceId: string) {
             orderBy: { createdAt: "desc" }
         });
 
+        const judgeOp = await db.operation.findFirst({
+            where: { workspaceId, type: "JUDGE", status: "COMPLETED" },
+            orderBy: { createdAt: "desc" }
+        });
+
+        let selectedTaskIds: string[] | null = null;
+        if (judgeOp && judgeOp.result && (judgeOp.result as any).selectedIds) {
+            selectedTaskIds = (judgeOp.result as any).selectedIds;
+        }
+
         let validSources = new Set<string>();
         if (searchOp && searchOp.result) {
             const results = (searchOp.result as any).results || [];
             for (const r of results) {
+                if (selectedTaskIds && !selectedTaskIds.includes(r.taskId)) continue;
+
                 if (r.type === "knowledge-base" && r.sources) {
                     r.sources.forEach((s: string) => validSources.add(s));
                 }
@@ -262,6 +274,54 @@ export async function triggerSearch(workspaceId: string, tasks: any[]) {
         }
 
         await updateOperation(op.id, "COMPLETED", { results });
+        return op.id;
+    } catch (error) {
+        await updateOperation(op.id, "FAILED", { error: String(error) });
+        throw error;
+    }
+}
+
+export async function triggerJudge(workspaceId: string, caseSummary: string, investigationGoal: string) {
+    const op = await createOperation(workspaceId, "JUDGE");
+    try {
+        const searchOp = await db.operation.findFirst({
+            where: { workspaceId, type: "SEARCH", status: "COMPLETED" },
+            orderBy: { createdAt: "desc" }
+        });
+
+        if (!searchOp || !searchOp.result) {
+            throw new Error("No search results found to judge");
+        }
+
+        const searchResults = (searchOp.result as any).results || [];
+        if (searchResults.length === 0) {
+            await updateOperation(op.id, "COMPLETED", { classifications: [] });
+            return op.id;
+        }
+
+        const formatForJudge = searchResults.map((r: any) => ({
+            id: r.taskId,
+            query: r.query,
+            result: r.content.substring(0, 4000), // truncate to avoid massive payloads
+            resource: r.type
+        }));
+
+        const res = await fetch(`${apiConfig.judgeTargetUrl}/evaluate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                case_summary: caseSummary || "Investigation case",
+                investigation_goal: investigationGoal || "Find evidence",
+                search_results: formatForJudge
+            }),
+        });
+
+        if (!res.ok) throw new Error(`Judge error ${res.status}: ${await res.text()}`);
+
+        const data = await res.json();
+
+        // Save classifications
+        await updateOperation(op.id, "COMPLETED", { classifications: data.classifications });
         return op.id;
     } catch (error) {
         await updateOperation(op.id, "FAILED", { error: String(error) });

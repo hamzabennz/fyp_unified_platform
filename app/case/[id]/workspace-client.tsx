@@ -7,7 +7,7 @@ import { getEvidenceUrl } from "@/app/actions/evidence";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { uploadEvidence, deleteEvidence } from "@/app/actions/evidence";
-import { triggerEventExtraction, triggerPlanner, triggerSearch, deleteOperation, updateOperation } from "@/app/actions/operations";
+import { triggerEventExtraction, triggerPlanner, triggerSearch, triggerJudge, deleteOperation, updateOperation } from "@/app/actions/operations";
 import { getJob, submitReview } from "@/lib/services/events";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,7 @@ type WorkspaceProps = {
 const WORKFLOW_STEPS: Step[] = [
     { key: "planner", label: "Planning" },
     { key: "search", label: "Search" },
+    { key: "judge", label: "Judge" },
     { key: "extract", label: "Evidence Analysis" },
 ];
 
@@ -44,15 +45,17 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
     // Derived state from operations
     const plannerOp = workspace.operations.find(o => o.type === "PLANNER");
     const searchOp = workspace.operations.find(o => o.type === "SEARCH");
+    const judgeOp = workspace.operations.find(o => o.type === "JUDGE");
     const eventsOp = workspace.operations.find(o => o.type === "EVENTS");
 
     const completedSteps: string[] = [];
-    if (searchOp?.status === "COMPLETED") completedSteps.push("planner", "search");
+    if (judgeOp?.status === "COMPLETED") completedSteps.push("planner", "search", "judge");
+    else if (searchOp?.status === "COMPLETED") completedSteps.push("planner", "search");
     else if (plannerOp?.status === "COMPLETED") completedSteps.push("planner");
 
     if (eventsOp?.status === "COMPLETED") completedSteps.push("extract");
 
-    const [activeStep, setActiveStep] = useState<number>(completedSteps.length === 3 ? 2 : completedSteps.length);
+    const [activeStep, setActiveStep] = useState<number>(completedSteps.length === 4 ? 3 : completedSteps.length);
 
     // Planner UI State
     const [startingPlanner, setStartingPlanner] = useState(false);
@@ -112,6 +115,7 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
     }, [eventsOp?.id, eventsOp?.status, (eventsOp?.result as any)?.job_id]);
 
     const [startingSearch, setStartingSearch] = useState(false);
+    const [startingJudge, setStartingJudge] = useState(false);
     const [submittingReview, setSubmittingReview] = useState(false);
 
     // Extract used sources from RAG results
@@ -165,6 +169,17 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
         }
     };
 
+    const handleStartJudge = async () => {
+        setStartingJudge(true);
+        try {
+            await triggerJudge(workspace.id, workspace.caseSummary || "", workspace.investigationGoal || "");
+        } catch (e: any) {
+            alert("Judge failed: " + e.message);
+        } finally {
+            setStartingJudge(false);
+        }
+    };
+
     const handleStartExtraction = async () => {
         try {
             await triggerEventExtraction(workspace.id);
@@ -175,6 +190,7 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
 
     const handleRetryPlanner = async () => {
         if (eventsOp) await deleteOperation(eventsOp.id);
+        if (judgeOp) await deleteOperation(judgeOp.id);
         if (searchOp) await deleteOperation(searchOp.id);
         if (plannerOp) await deleteOperation(plannerOp.id);
         setPlannerTasks([]);
@@ -183,13 +199,20 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
 
     const handleRetrySearch = async () => {
         if (eventsOp) await deleteOperation(eventsOp.id);
+        if (judgeOp) await deleteOperation(judgeOp.id);
         if (searchOp) await deleteOperation(searchOp.id);
         setActiveStep(1);
     };
 
+    const handleRetryJudge = async () => {
+        if (eventsOp) await deleteOperation(eventsOp.id);
+        if (judgeOp) await deleteOperation(judgeOp.id);
+        setActiveStep(2);
+    };
+
     const handleRetryEvents = async () => {
         if (eventsOp) await deleteOperation(eventsOp.id);
-        setActiveStep(2);
+        setActiveStep(3);
     };
 
     const handlePreview = async (id: string, filename: string) => {
@@ -358,7 +381,11 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
                                 </Card>
                             ) : (
                                 <div className="space-y-4">
-                                    <SearchResults results={(searchOp.result as any)?.results || []} onContinue={() => setActiveStep(2)} />
+                                    <SearchResults
+                                        results={(searchOp.result as any)?.results || []}
+                                        continueLabel="Proceed to LLM Judge"
+                                        onContinue={() => setActiveStep(2)}
+                                    />
                                     <div className="flex justify-start mt-4">
                                         <Button variant="destructive" onClick={handleRetrySearch}>
                                             Cancel & Retry Search
@@ -369,8 +396,46 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
                         </div>
                     )}
 
-                    {/* STEP 3: EXTRACT */}
+                    {/* STEP 3: JUDGE */}
                     {activeStep === 2 && (
+                        <div className="max-w-3xl mx-auto">
+                            {!judgeOp ? (
+                                <Card className="p-12 flex flex-col items-center justify-center text-center">
+                                    <h2 className="text-xl font-bold mb-2">Evaluate Search Results</h2>
+                                    <p className="text-muted-foreground mb-6">
+                                        Use an LLM Judge to flag the relevance of search results to the case.
+                                    </p>
+                                    <Button onClick={handleStartJudge} disabled={startingJudge} size="lg">Run Judge</Button>
+                                </Card>
+                            ) : (
+                                <div className="space-y-4">
+                                    <SearchResults
+                                        results={(searchOp?.result as any)?.results || []}
+                                        classifications={judgeOp?.result ? (judgeOp.result as any).classifications : []}
+                                        allowSelection={true}
+                                        continueLabel="Proceed to Evidence Analysis"
+                                        onContinue={async (selectedIds) => {
+                                            if (selectedIds && judgeOp) {
+                                                await updateOperation(judgeOp.id, judgeOp.status, {
+                                                    ...(judgeOp.result as any),
+                                                    selectedIds
+                                                });
+                                            }
+                                            setActiveStep(3);
+                                        }}
+                                    />
+                                    <div className="flex justify-start mt-4">
+                                        <Button variant="destructive" onClick={handleRetryJudge}>
+                                            Cancel & Retry Judge
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* STEP 4: EXTRACT */}
+                    {activeStep === 3 && (
                         <div className="max-w-3xl mx-auto">
                             {!eventsOp ? (
                                 <Card className="p-12 flex flex-col items-center justify-center text-center">

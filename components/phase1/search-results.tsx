@@ -18,11 +18,26 @@ import { cn } from "@/lib/utils";
 
 export function SearchResults({
   results,
+  classifications,
   onContinue,
+  allowSelection = false,
+  continueLabel = "Proceed",
 }: {
   results: TaskResult[];
-  onContinue: () => void;
+  classifications?: any[];
+  onContinue: (selectedIds?: string[]) => void;
+  allowSelection?: boolean;
+  continueLabel?: string;
 }) {
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(results.map(r => r.taskId)));
+
+  const toggleSelection = (id: string) => {
+    const newSelected = new Set(selectedIds);
+    if (newSelected.has(id)) newSelected.delete(id);
+    else newSelected.add(id);
+    setSelectedIds(newSelected);
+  };
+
   const successCount = results.filter((r) => r.success).length;
 
   return (
@@ -35,30 +50,58 @@ export function SearchResults({
               {successCount} of {results.length} tasks returned results
             </p>
           </div>
-          <Button onClick={onContinue}>
-            Proceed to Evidence Analysis <ArrowRight className="h-4 w-4" />
+          <Button onClick={() => onContinue(allowSelection ? Array.from(selectedIds) : undefined)}>
+            {continueLabel} <ArrowRight className="h-4 w-4 ml-2" />
           </Button>
         </CardContent>
       </Card>
 
-      {results.map((result) => (
-        <ResultCard key={result.taskId} result={result} />
-      ))}
+      {results.map((result) => {
+        const classification = classifications?.find((c) => c.result_id === result.taskId);
+        return (
+          <ResultCard
+            key={result.taskId}
+            result={result}
+            classification={classification}
+            selected={selectedIds.has(result.taskId)}
+            onToggle={allowSelection ? () => toggleSelection(result.taskId) : undefined}
+          />
+        );
+      })}
     </div>
   );
 }
 
-function ResultCard({ result }: { result: TaskResult }) {
+function ResultCard({
+  result,
+  classification,
+  selected,
+  onToggle
+}: {
+  result: TaskResult;
+  classification?: any;
+  selected?: boolean;
+  onToggle?: () => void;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
-    <Card>
+    <Card className={cn(onToggle && !selected && "opacity-60")}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex w-full items-center justify-between gap-3 p-4 text-left"
       >
         <div className="flex items-center gap-3 min-w-0">
+          {onToggle && (
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={(e) => { e.stopPropagation(); onToggle(); }}
+              onClick={(e) => e.stopPropagation()}
+              className="h-4 w-4 accent-primary"
+            />
+          )}
           <div
             className={cn(
               "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
@@ -90,6 +133,11 @@ function ResultCard({ result }: { result: TaskResult }) {
                   <XCircle className="h-3 w-3" /> Failed
                 </span>
               )}
+              {classification && (
+                <Badge variant={classification.is_relevant ? "success" : "destructive"} className="ml-2">
+                  {classification.is_relevant ? "Relevant" : "Not Relevant"}
+                </Badge>
+              )}
             </div>
           </div>
         </div>
@@ -103,6 +151,11 @@ function ResultCard({ result }: { result: TaskResult }) {
 
       {open && (
         <CardContent className="border-t border-border pt-4">
+          {classification && (
+            <div className="mb-4 rounded bg-muted/50 p-3 text-sm">
+              <strong>Judge Reasoning:</strong> {classification.reasoning}
+            </div>
+          )}
           {result.success ? (
             <div className="prose prose-sm dark:prose-invert max-w-none break-words">
               <Markdown content={result.content} />

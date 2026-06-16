@@ -24,6 +24,7 @@ export const apiConfig = {
   ragTargetUrl: process.env.RAG_TARGET_URL || "http://localhost:5000",
   odrTargetUrl: process.env.ODR_TARGET_URL || "http://127.0.0.1:2024",
   eventsTargetUrl: process.env.EVENTS_TARGET_URL || "http://localhost:8001",
+  judgeTargetUrl: process.env.JUDGE_TARGET_URL || "http://localhost:5000",
 
   // Enable mock responses for offline UI development
   useMocks: process.env.NEXT_PUBLIC_USE_MOCKS === "true" || process.env.USE_MOCKS === "true",

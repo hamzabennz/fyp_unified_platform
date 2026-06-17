@@ -18,7 +18,7 @@ export const RESOURCE_CATALOG: ResourceOption[] = [
     id: "open_web_research",
     name: "Open Web Deep Research",
     description:
-      "Multi-agent internet research (LangGraph + Tavily web search). Capabilities: public OSINT, news, corporate registries, adverse media. Good for broad, high-signal public queries.",
+      "a multi-stage autonomous research agent that transforms a natural language question into a comprehensive, fully-cited report. Automatically breaks questions into sub-topics and dispatches up to 5 parallel researcher agents. Each researcher iteratively searches the web, reflects on findings, and calls tools (Tavily, DuckDuckGo, Google CSE, ArXiv, BrightData). Synthesizes a final markdown report with inline citations. Best used for: deep factual research, literature surveys, competitive analysis, technical overviews, and synthesis across multiple web sources. Latency: 1–10 minutes. NOT suitable for real-time queries or private/internal data access.",
     type: "open-web",
   },
   {

@@ -109,7 +109,7 @@ confirm everything is up before the demo.
 1. **Create a Case Dossier** from the dashboard.
 2. **Phase 1 → Case Briefing**: enter the case summary, investigation goal, and
    pick search resources (Open Web / Knowledge Base).
-3. **Generate Investigation Plan**: the Planner returns resource-aware OSINT
+3. **Generate Investigation Plan**: the Planner returns resource-aware
    tasks grouped by category.
 4. **Review Tasks**: approve, edit, delete, or add tasks; toggle each between
    **Web** (ODR) and **KB** (RAG).

@@ -113,7 +113,7 @@ export async function triggerEventExtraction(workspaceId: string) {
     }
 }
 
-export async function triggerPlanner(workspaceId: string, summary: string, goal: string) {
+export async function triggerPlanner(workspaceId: string, summary: string, goal: string, kbDescription: string = "") {
     const op = await createOperation(workspaceId, "PLANNER");
     try {
         if (apiConfig.useMocks || process.env.USE_MOCKS === 'true') {
@@ -138,6 +138,7 @@ export async function triggerPlanner(workspaceId: string, summary: string, goal:
         const caseText = [
             summary,
             goal ? `Goal: ${goal}` : "",
+            kbDescription ? `Internal Knowledge Base Description: ${kbDescription}` : "",
         ].filter(Boolean).join("\n\n");
 
         const targetUrl = `${apiConfig.plannerTargetUrl}/generate-questions`;

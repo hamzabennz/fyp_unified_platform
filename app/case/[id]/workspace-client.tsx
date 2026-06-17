@@ -60,6 +60,7 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
     // Planner UI State
     const [startingPlanner, setStartingPlanner] = useState(false);
     const [plannerTasks, setPlannerTasks] = useState<PlannerTask[]>([]);
+    const [kbDescription, setKbDescription] = useState("");
 
     // Sync from server when planner completes
     useEffect(() => {
@@ -150,7 +151,7 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
     const handleStartPlanner = async () => {
         setStartingPlanner(true);
         try {
-            await triggerPlanner(workspace.id, workspace.caseSummary || "", workspace.investigationGoal || "");
+            await triggerPlanner(workspace.id, workspace.caseSummary || "", workspace.investigationGoal || "", kbDescription);
         } catch (e: any) {
             alert("Planner failed: " + e.message);
         } finally {
@@ -339,8 +340,17 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
                                     </div>
                                     <h2 className="text-xl font-bold mb-2">Generate Investigation Plan</h2>
                                     <p className="text-muted-foreground max-w-md mb-6">
-                                        The AI OSINT lead will analyze your case summary and goal to break down the investigation into actionable search tasks.
+                                        The AI lead will analyze your case summary and goal to break down the investigation into actionable search tasks.
                                     </p>
+                                    <div className="w-full max-w-md mb-6 space-y-2 text-left">
+                                        <label className="text-sm font-medium">Internal Knowledge Base Description (Optional)</label>
+                                        <textarea
+                                            className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                            placeholder="Describe what kind of data is in your internal knowledge base..."
+                                            value={kbDescription}
+                                            onChange={(e) => setKbDescription(e.target.value)}
+                                        />
+                                    </div>
                                     <Button onClick={handleStartPlanner} disabled={startingPlanner} size="lg" className="w-full max-w-xs">
                                         {startingPlanner ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Generating...</> : "Start Planning"}
                                     </Button>
@@ -471,7 +481,10 @@ export default function WorkspaceClient({ workspace }: { workspace: WorkspacePro
                                         />
                                     )}
                                     {eventsOp.status === "COMPLETED" && (
-                                        <AnalysisResults job={eventJob || { artifacts: (eventsOp.result as any)?.artifacts || [] } as any} />
+                                        <AnalysisResults job={eventJob || {
+                                            job_id: (eventsOp.result as any)?.job_id,
+                                            artifacts: (eventsOp.result as any)?.artifacts || []
+                                        } as any} />
                                     )}
                                     <div className="flex justify-start mt-4">
                                         <Button variant="destructive" onClick={handleRetryEvents}>
